@@ -264,8 +264,8 @@ function escribirLista(mod, version) {
     const todo = JSON.parse(fs.readFileSync(lista, 'utf8'));
     if (version) {
         todo.mods[mod.id] = version;
-        // Todo lo que se ha publicado alguna vez: con esto el mod sabe si su archivo es
-        // el oficial. No se borra al quitar una version, que quien la tenga no lleva nada raro.
+        // Las huellas de todo lo publicado alguna vez, para quien quiera comprobar que su
+        // archivo es el oficial (lo explica el README). El mod no las mira.
         const oficiales = ((todo.official ??= {})[mod.id] ??= {});
         const huellas = (oficiales[version.version] ??= []);
         if (!huellas.includes(version.sha256)) huellas.push(version.sha256);

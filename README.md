@@ -28,5 +28,5 @@ El resultado tiene que ser igual a una de las huellas de `official` en [updates.
 
 - `updates.json`: la última versión de cada mod, de dónde se descarga y su huella SHA-256.
   El juego no instala un archivo que no coincida con ella. En `official` están las huellas de
-  todo lo publicado: si la copia de Machines que tienes no es una de ellas, el mod te avisa.
+  todo lo publicado.
 - `Publicar.cmd`: abre la página para publicar versiones, quitarlas y cambiar el número (solo en el PC de ValenDasher).
