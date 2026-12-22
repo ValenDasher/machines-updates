@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Machines — Actualizaciones</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #16181d; color: #e9eaee; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  header { padding: 18px 28px; background: #1e2128; border-bottom: 1px solid #2c303a; }
+  h1 { margin: 0; font-size: 19px; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 28px 60px; }
+  section { background: #1b1e25; border: 1px solid #2c303a; border-radius: 10px; padding: 20px 22px; margin-bottom: 22px; }
+  h2 { margin: 0 0 4px; font-size: 17px; }
+  .versiones { font-size: 20px; margin: 8px 0 2px; }
+  .vieja { color: #8b93a3; }
+  .nueva { color: #58caff; font-weight: 600; }
+  .meta { color: #8b93a3; font-size: 13px; }
+  .problema { color: #ffc46b; margin-top: 10px; }
+  .aldia { color: #9fe6b0; margin-top: 10px; }
+  label { display: block; font-size: 13px; color: #aeb6c4; margin: 14px 0 5px; }
+  textarea { width: 100%; min-height: 170px; padding: 9px 11px; border-radius: 7px; border: 1px solid #343a46; background: #12141a; color: #e9eaee; font: inherit; resize: vertical; }
+  button { font: inherit; font-weight: 600; border: none; border-radius: 7px; padding: 10px 18px; margin-top: 14px; cursor: pointer; background: #3f6fe8; color: #fff; }
+  button:hover { background: #4d7cff; }
+  button:disabled { background: #2a2f3a; color: #70788a; cursor: default; }
+  #salida { white-space: pre-wrap; font: 13px/1.6 Consolas, monospace; color: #9fe6b0; background: #11151a; border-radius: 8px; padding: 12px 14px; }
+  #salida.error { color: #ff9a9a; }
+</style>
+</head>
+<body>
+<header><h1>Machines — Actualizaciones</h1></header>
+<main>
+  <div id="fichas"></div>
+  <div id="salida" hidden></div>
+</main>
+<script>
+const nuevo = (etiqueta, clase, texto) => {
+  const nodo = document.createElement(etiqueta);
+  if (clase) nodo.className = clase;
+  if (texto !== undefined) nodo.textContent = texto;
+  return nodo;
+};
+const salida = document.getElementById('salida');
+
+async function cargar() {
+  const estado = await (await fetch('/api/estado')).json();
+  document.getElementById('fichas').replaceChildren(...estado.map(ficha));
+}
+
+function ficha(mod) {
+  const caja = nuevo('section');
+  caja.append(nuevo('h2', '', mod.nombre));
+  const versiones = nuevo('div', 'versiones');
+  versiones.append(nuevo('span', 'vieja', mod.publicada ?? 'sin publicar'));
+  if (mod.version && mod.version !== mod.publicada) versiones.append(' → ', nuevo('span', 'nueva', mod.version));
+  caja.append(versiones);
+  if (mod.version) caja.append(nuevo('div', 'meta', `Compilada el ${mod.fecha} · ${mod.megas} MB`));
+  if (mod.problema) {
+    caja.append(nuevo('div', mod.alDia ? 'aldia' : 'problema', mod.problema));
+    return caja;
+  }
+  caja.append(nuevo('label', '', 'Novedades (salen en la página de descarga de GitHub)'));
+  const notas = nuevo('textarea');
+  notas.value = mod.cambios ?? '';
+  const boton = nuevo('button', '', `Publicar ${mod.version}`);
+  boton.onclick = () => {
+    if (confirm(`¿Publicar ${mod.nombre} ${mod.version}? Les saldrá a todos los que lo tengan instalado.`)) publicar(mod.clave, notas.value);
+  };
+  caja.append(notas, boton);
+  return caja;
+}
+
+async function publicar(clave, notas) {
+  const respuesta = await fetch('/api/publicar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clave, notas }) });
+  if (!respuesta.ok) return alert((await respuesta.json()).error);
+  seguir();
+}
+
+async function seguir() {
+  const trabajo = await (await fetch('/api/trabajo')).json();
+  if (!trabajo.activo && trabajo.bien === null) return;
+  salida.hidden = false;
+  salida.className = trabajo.bien === false ? 'error' : '';
+  salida.textContent = trabajo.lineas.join('\n');
+  document.querySelectorAll('button').forEach((boton) => { boton.disabled = trabajo.activo; });
+  if (trabajo.activo) setTimeout(seguir, 1000);
+  else cargar();
+}
+
+cargar().then(seguir);
+</script>
+</body>
+</html>
