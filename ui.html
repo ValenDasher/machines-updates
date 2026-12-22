@@ -25,6 +25,23 @@
   button:disabled { background: #2a2f3a; color: #70788a; cursor: default; }
   #salida { white-space: pre-wrap; font: 13px/1.6 Consolas, monospace; color: #9fe6b0; background: #11151a; border-radius: 8px; padding: 12px 14px; }
   #salida.error { color: #ff9a9a; }
+  .archivo { font-family: Consolas, monospace; font-size: 13px; color: #9fe6b0; background: #11151a; border: 1px solid #2f5a3a; border-radius: 8px; padding: 10px 12px; }
+  .fila { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .fila button, .fila select, .fila input { margin-top: 0; }
+  select, input[type=text] { font: inherit; padding: 9px 11px; border-radius: 7px; border: 1px solid #343a46; background: #12141a; color: #e9eaee; }
+  .segundo { background: #2f3542; }
+  .segundo:hover { background: #3b4252; }
+  .peligro { background: #6b2a33; padding: 6px 12px; }
+  .peligro:hover { background: #8a3541; }
+  details { margin-top: 18px; border-top: 1px solid #2c303a; padding-top: 14px; }
+  summary { cursor: pointer; font-weight: 600; }
+  .publicada { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid #262a33; }
+  .publicada > div { flex: 1; }
+  .publicada button { margin: 0; }
+  .publicada a { color: #58caff; }
+  .marca { font-size: 12px; border-radius: 5px; padding: 1px 7px; margin-left: 6px; background: #2a2f3a; color: #aeb6c4; }
+  .marca.actual { background: #1f4a2c; color: #9fe6b0; }
+  .novedades { white-space: pre-wrap; color: #aeb6c4; font-size: 13px; max-height: 220px; overflow: auto; margin: 6px 0 0; }
 </style>
 </head>
 <body>
@@ -41,37 +58,150 @@ const nuevo = (etiqueta, clase, texto) => {
   return nodo;
 };
 const salida = document.getElementById('salida');
+const archivos = { machines: 'valendasher.geometrydashmachines.geode', icons: 'valendasher.machines-icons.geode' };
+
+let versiones = null;
+// lo escrito y lo abierto se conservan cuando la página se vuelve a pintar
+const borradores = {};
+const abiertos = new Set();
+let porPublicar = null;
+
+function desplegable(clave, titulo) {
+  const caja = nuevo('details');
+  caja.append(nuevo('summary', '', titulo));
+  caja.open = abiertos.has(clave);
+  caja.ontoggle = () => { if (caja.open) abiertos.add(clave); else abiertos.delete(clave); };
+  return caja;
+}
 
 async function cargar() {
   const estado = await (await fetch('/api/estado')).json();
-  document.getElementById('fichas').replaceChildren(...estado.map(ficha));
+  const pintar = () => document.getElementById('fichas').replaceChildren(...estado.map(ficha));
+  versiones = null;
+  pintar();
+  const respuesta = await fetch('/api/versiones');
+  versiones = await respuesta.json();
+  pintar();
 }
 
 function ficha(mod) {
   const caja = nuevo('section');
   caja.append(nuevo('h2', '', mod.nombre));
-  const versiones = nuevo('div', 'versiones');
-  versiones.append(nuevo('span', 'vieja', mod.publicada ?? 'sin publicar'));
-  if (mod.version && mod.version !== mod.publicada) versiones.append(' → ', nuevo('span', 'nueva', mod.version));
-  caja.append(versiones);
+  const numeros = nuevo('div', 'versiones');
+  numeros.append(nuevo('span', 'vieja', mod.publicada ?? 'sin publicar'));
+  if (mod.version && mod.version !== mod.publicada) numeros.append(' → ', nuevo('span', 'nueva', mod.version));
+  caja.append(numeros);
   if (mod.version) caja.append(nuevo('div', 'meta', `Compilada el ${mod.fecha} · ${mod.megas} MB`));
-  if (mod.problema) {
-    caja.append(nuevo('div', mod.alDia ? 'aldia' : 'problema', mod.problema));
-    return caja;
+
+  if (mod.problema) caja.append(nuevo('div', mod.alDia ? 'aldia' : 'problema', mod.problema));
+  if (mod.version) {
+    const notas = nuevo('textarea');
+    notas.oninput = () => { borradores[mod.clave] = notas.value; };
+    if (mod.problema) caja.append(nuevo('label', '', 'Novedades de la versión siguiente'));
+    else {
+      caja.append(nuevo('label', '', 'Archivo que se sube (ya está elegido, no hay que adjuntarlo)'));
+      caja.append(nuevo('div', 'archivo', `${archivos[mod.clave]} · ${mod.megas} MB · Windows, Android 64 y Android 32`));
+      caja.append(nuevo('label', '', 'Novedades (salen en la página de descarga de GitHub, junto al archivo)'));
+      notas.value = mod.cambios ?? '';
+    }
+    if (mod.clave in borradores) notas.value = borradores[mod.clave];
+    caja.append(notas);
+    if (!mod.problema) {
+      const boton = nuevo('button', '', `Publicar el .geode ${mod.version}`);
+      boton.onclick = () => {
+        if (!confirm(`¿Publicar ${mod.nombre} ${mod.version}? Les saldrá a todos los que lo tengan instalado.`)) return;
+        pedir('/api/publicar', { clave: mod.clave, notas: notas.value });
+        porPublicar = mod.clave;
+      };
+      caja.append(boton);
+    }
+    caja.append(cambiarVersion(mod, notas));
   }
-  caja.append(nuevo('label', '', 'Novedades (salen en la página de descarga de GitHub)'));
-  const notas = nuevo('textarea');
-  notas.value = mod.cambios ?? '';
-  const boton = nuevo('button', '', `Publicar ${mod.version}`);
-  boton.onclick = () => {
-    if (confirm(`¿Publicar ${mod.nombre} ${mod.version}? Les saldrá a todos los que lo tengan instalado.`)) publicar(mod.clave, notas.value);
-  };
-  caja.append(notas, boton);
+  caja.append(publicadas(mod));
   return caja;
 }
 
-async function publicar(clave, notas) {
-  const respuesta = await fetch('/api/publicar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clave, notas }) });
+// las que tocan despues de esta
+function siguientes(version) {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)(?:-([a-z]+)(?:\.(\d+))?)?$/.exec(version);
+  if (!m) return [];
+  const [mayor, media, menor, numero] = [m[1], m[2], m[3], m[5]].map(Number);
+  if (m[4]) return [
+    [`v${mayor}.${media}.${menor}-${m[4]}.${(numero || 1) + 1}`, `${m[4][0].toUpperCase() + m[4].slice(1)} ${(numero || 1) + 1}`],
+    [`v${mayor}.${media}.${menor}`, 'Oficial, ya no beta'],
+  ];
+  return [
+    [`v${mayor}.${media}.${menor + 1}`, 'Arreglos'],
+    [`v${mayor}.${media + 1}.0`, 'Cosas nuevas'],
+    [`v${mayor}.${media + 1}.0-beta.1`, 'Beta de la siguiente'],
+  ];
+}
+
+function cambiarVersion(mod, notas) {
+  const caja = desplegable(mod.clave + ' cambiar', 'Cambiar la versión');
+  caja.append(nuevo('p', 'meta', 'Cambia el número en el mod y en su changelog. No publica nada: después pulsa Publicar. '
+    + 'Si la versión de arriba ya está publicada, el changelog nuevo es lo que escribas en Novedades, igual en todos los idiomas.'));
+  const fila = nuevo('div', 'fila');
+  const lista = nuevo('select');
+  for (const [version, nombre] of siguientes(mod.version)) lista.append(new Option(`${nombre} (${version})`, version));
+  lista.append(new Option('Otra…', ''));
+  const otra = nuevo('input');
+  otra.type = 'text';
+  otra.placeholder = 'v1.0.0-beta.3';
+  const mirar = () => { otra.hidden = lista.value !== ''; };
+  lista.onchange = mirar;
+  mirar();
+  const boton = nuevo('button', 'segundo', 'Cambiar');
+  boton.onclick = () => pedir('/api/version', { clave: mod.clave, version: lista.value || otra.value, notas: notas.value });
+  fila.append(lista, otra, boton);
+  caja.append(fila);
+  return caja;
+}
+
+function publicadas(mod) {
+  const lista = versiones?.[mod.clave];
+  const caja = desplegable(mod.clave + ' publicadas', 'Versiones publicadas' + (lista ? ` (${lista.length})` : ''));
+  if (!lista) caja.append(nuevo('p', 'meta', versiones ? versiones.error : 'Preguntando a GitHub…'));
+  else if (!lista.length) caja.append(nuevo('p', 'meta', 'Todavía no hay ninguna.'));
+  for (const v of lista ?? []) {
+    const fila = nuevo('div', 'publicada');
+    const datos = nuevo('div');
+    datos.append(nuevo('strong', '', v.version));
+    datos.append(nuevo('span', 'marca', v.version.includes('-') ? 'Beta' : 'Oficial'));
+    if (v.version === mod.publicada) datos.append(nuevo('span', 'marca actual', 'La que ofrece el juego'));
+    const linea = nuevo('div', 'meta', `${v.fecha} · ${v.megas ? v.megas + ' MB' : 'sin archivo'} · ${v.descargas} descargas · `);
+    for (const [texto, direccion] of [['Descargar', v.bajar], ['Ver en GitHub', v.pagina]]) {
+      if (!direccion) continue;
+      const enlace = nuevo('a', '', texto);
+      enlace.href = direccion;
+      enlace.target = '_blank';
+      enlace.rel = 'noopener';
+      linea.append(enlace, '  ');
+    }
+    datos.append(linea);
+    if (v.notas) {
+      const mas = nuevo('details');
+      mas.style.cssText = 'border:0;margin-top:4px;padding:0';
+      mas.append(nuevo('summary', 'meta', 'Novedades'), nuevo('div', 'novedades', v.notas));
+      datos.append(mas);
+    }
+    const quitar = nuevo('button', 'peligro', 'Quitar');
+    quitar.onclick = () => {
+      const actual = v.version === mod.publicada;
+      if (confirm(`¿Quitar ${mod.nombre} ${v.version}? Se borra de GitHub con su archivo y no se puede deshacer.`
+        + (actual ? '\n\nEl juego volverá a ofrecer la versión anterior, si la hay.' : '')
+        + `\n\nDescargas: ${v.descargas}. A quien ya la instaló no se le quita: para corregírsela, publica otra con un número mayor.`)) {
+        pedir('/api/quitar', { clave: mod.clave, version: v.version });
+      }
+    };
+    fila.append(datos, quitar);
+    caja.append(fila);
+  }
+  return caja;
+}
+
+async function pedir(ruta, cuerpo) {
+  const respuesta = await fetch(ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
   if (!respuesta.ok) return alert((await respuesta.json()).error);
   seguir();
 }
@@ -81,10 +211,15 @@ async function seguir() {
   if (!trabajo.activo && trabajo.bien === null) return;
   salida.hidden = false;
   salida.className = trabajo.bien === false ? 'error' : '';
-  salida.textContent = trabajo.lineas.join('\n');
+  salida.textContent = trabajo.lineas.join('\n') || 'Un momento…';
+  salida.scrollIntoView({ block: 'nearest' });
   document.querySelectorAll('button').forEach((boton) => { boton.disabled = trabajo.activo; });
   if (trabajo.activo) setTimeout(seguir, 1000);
-  else cargar();
+  else {
+    if (trabajo.bien && porPublicar) delete borradores[porPublicar];
+    porPublicar = null;
+    cargar();
+  }
 }
 
 cargar().then(seguir);

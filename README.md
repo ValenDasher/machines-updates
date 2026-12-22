@@ -16,4 +16,4 @@ y ponlo en la carpeta `geode/mods` del juego.
 
 - `updates.json`: la última versión de cada mod, de dónde se descarga y su huella SHA-256.
   El juego no instala un archivo que no coincida con ella.
-- `Publicar.cmd`: abre la página para publicar una versión nueva (solo en el PC de ValenDasher).
+- `Publicar.cmd`: abre la página para publicar versiones, quitarlas y cambiar el número (solo en el PC de ValenDasher).
