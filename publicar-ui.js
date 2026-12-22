@@ -262,8 +262,14 @@ async function bajar(url) {
 // Lo que mira el juego. Sin version, el mod sale de la lista.
 function escribirLista(mod, version) {
     const todo = JSON.parse(fs.readFileSync(lista, 'utf8'));
-    if (version) todo.mods[mod.id] = version;
-    else delete todo.mods[mod.id];
+    if (version) {
+        todo.mods[mod.id] = version;
+        // Todo lo que se ha publicado alguna vez: con esto el mod sabe si su archivo es
+        // el oficial. No se borra al quitar una version, que quien la tenga no lleva nada raro.
+        const oficiales = ((todo.official ??= {})[mod.id] ??= {});
+        const huellas = (oficiales[version.version] ??= []);
+        if (!huellas.includes(version.sha256)) huellas.push(version.sha256);
+    } else delete todo.mods[mod.id];
     fs.writeFileSync(lista, JSON.stringify(todo, null, 2) + '\n');
 }
 
