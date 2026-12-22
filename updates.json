@@ -1,3 +1,18 @@
 {
-  "mods": {}
+  "mods": {
+    "valendasher.geometrydashmachines": {
+      "version": "v1.0.0-beta.3",
+      "geode": "6.1.0",
+      "gd": "2.2091",
+      "url": "https://github.com/ValenDasher/machines-updates/releases/download/machines-v1.0.0-beta.3/valendasher.geometrydashmachines.geode",
+      "sha256": "7336c9f8adeac0d95b1b8bddd4cd8440d0c53dac8e0b43d9d7cbb0634afb8480"
+    }
+  },
+  "official": {
+    "valendasher.geometrydashmachines": {
+      "v1.0.0-beta.3": [
+        "7336c9f8adeac0d95b1b8bddd4cd8440d0c53dac8e0b43d9d7cbb0634afb8480"
+      ]
+    }
+  }
 }
