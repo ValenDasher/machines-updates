@@ -17,9 +17,9 @@ const ejecutar = promisify(require('child_process').execFile);
 
 const raiz = __dirname;
 const puerto = 4546;
-const cuenta = 'villarroelwinnie-spec';
+const cuenta = 'ValenDasher';
 const repositorio = cuenta + '/machines-updates';
-const paginas = 'https://' + cuenta + '.github.io/machines-updates/';
+const paginas = 'https://' + cuenta.toLowerCase() + '.github.io/machines-updates/';
 const proyecto = process.env.MACHINES_PROYECTO || path.join(os.homedir(), 'Geometry Dash Machines');
 const lista = path.join(raiz, 'updates.json');
 const lenguas = ['android32.so', 'android64.so', 'dll'];

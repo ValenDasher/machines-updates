@@ -9,7 +9,7 @@ sale una versión nueva:
 
 ## Instalar a mano
 
-Descarga el archivo `.geode` de [Releases](https://github.com/villarroelwinnie-spec/machines-updates/releases)
+Descarga el archivo `.geode` de [Releases](https://github.com/ValenDasher/machines-updates/releases)
 y ponlo en la carpeta `geode/mods` del juego.
 
 ## Archivos
